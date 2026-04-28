@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Soma — V3.1</title>
+<!-- Three.js for Vanilla WebGL Blob -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  /* ─── RESET & FONTS ─── */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  :root {
+    --font-title: 'Editorial New', Georgia, 'Times New Roman', serif;
+    --font-body: 'Akkurat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'Akkurat Mono', 'SF Mono', Menlo, monospace;
+
+    /* Base Colors - Default to Calm (Soft, ambient) */
+    --bg-base: #0B110E;
+    --bg-gradient-1: rgba(27, 77, 62, 0.4);
+    --bg-gradient-2: rgba(56, 123, 84, 0.2);
+    
+    --text-primary: rgba(255, 255, 255, 0.95);
+    --text-secondary: rgba(255, 255, 255, 0.65);
+    --text-muted: rgba(255, 255, 255, 0.4);
+
+    --glass-bg: rgba(255, 255, 255, 0.03);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-highlight: rgba(255, 255, 255, 0.12);
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none; 
+  }
+
+  /* Hide scrollbar for Chrome, Safari and Opera */
+  ::-webkit-scrollbar {
+    display: none;
+  }
+  
+  /* Hide scrollbar for IE, Edge and Firefox */
+  * {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+
+  /* ─── RICH AMBIENT BACKGROUND LAYER ─── */
+  .bg-layer {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 100%, var(--bg-gradient-1) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 40% at 30% 80%, var(--bg-gradient-2) 0%, transparent 60%),
+      linear-gradient(180deg, #080810 0%, var(--bg-base) 100%);
+    transition: background 1.5s ease;
+  }
+  
+  .bg-noise {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 2;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  /* ─── FIXED THREE.JS ORB ─── */
+  .fixed-orb-container {
+    position: fixed;
+    top: 0; left: 0; right: 0; height: 45vh; /* Top half of screen */
+    z-index: 3;
+    display: flex;
+    align-items: flex-end; /* Push to bottom of its container */
+    justify-content: center;
+    padding-bottom: 20px;
+    pointer-events: none; /* Let clicks pass through to UI */
+    will-change: opacity, transform;
+  }
+
+  /* ─── FIXED HOME CONTENT ─── */
+  .fixed-home {
+    position: fixed;
+    top: 45vh; left: 0; right: 0; bottom: 0; /* Bottom half of screen */
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start; /* Push to top of its container */
+    text-align: center;
+    padding: 20px 32px 0 32px;
+    pointer-events: none;
+    will-change: opacity;
+  }
+
+  .home-number {
+    font-family: var(--font-title);
+    font-size: 110px;
+    font-weight: 300;
+    line-height: 1;
+    margin-bottom: 4px;
+    letter-spacing: -2px;
+    text-shadow: 0 4px 32px rgba(0,0,0,0.4);
+  }
+
+  .home-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 5px;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+  }
+
+  .home-copy {
+    font-family: var(--font-title);
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+  }
+
+  .home-subcopy {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    max-width: 300px;
+  }
+
+  .scroll-cue {
+    position: absolute;
+    bottom: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+  }
+
+  .scroll-cue-line {
+    width: 1px;
+    height: 30px;
+    background: linear-gradient(to bottom, var(--text-muted), transparent);
+  }
+
+  /* ─── SCROLLING DETAIL CONTENT ─── */
+  .scroll-wrapper {
+    position: relative;
+    z-index: 20;
+    width: 100%;
+    margin-top: 100vh; /* Start exactly below viewport */
+    padding: 0 20px 80px 20px;
+  }
+
+  /* ─── GLASS CARDS ─── */
+  .glass-card {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-top: 1px solid var(--glass-highlight);
+    border-radius: 24px;
+    padding: 24px;
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.3);
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background 0.4s ease;
+  }
+  
+  .glass-card:active {
+    transform: scale(0.98);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  
+  .card-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+
+  .card-title-small {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .card-title-serif {
+    font-family: var(--font-title);
+    font-size: 28px;
+    font-weight: 400;
+    margin-bottom: 12px;
+  }
+
+  .card-body {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 24px;
+  }
+
+  .card-button {
+    width: 100%;
+    padding: 16px;
+    border-radius: 100px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: background 0.2s;
+  }
+  
+  .card-button:active { background: rgba(255,255,255,0.15); }
+
+  .metrics-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .metric-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    border-radius: 24px;
+    padding: 24px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background 0.4s ease;
+    box-shadow: inset 0 0 40px rgba(255,255,255,0.01);
+  }
+
+  .metric-card:active {
+    transform: scale(0.98);
+    background: rgba(255,255,255,0.04);
+  }
+
+  .metric-chevron {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex; justify-content: center; align-items: center;
+    font-size: 12px;
+    color: var(--text-primary);
+    z-index: 3;
+    opacity: 0.9;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .metric-card:active {
+    transform: scale(0.98);
+    background: rgba(255,255,255,0.04);
+  }
+
+  .metric-info {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .metric-val {
+    font-family: var(--font-title);
+    font-size: 38px;
+    color: var(--text-primary);
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .metric-unit {
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--text-muted);
+    font-weight: 400;
+    text-transform: lowercase;
+  }
+
+  .metric-chart {
+    position: absolute;
+    right: -5%;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 60%;
+    height: 100%;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    opacity: 0.7;
+    mask-image: linear-gradient(to right, transparent, black 30%);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 30%);
+    pointer-events: none;
+    color: var(--text-primary);
+  }
+  
+  .metric-chart svg {
+    width: 100%;
+    height: 60%;
+    overflow: visible;
+  }
+
+  /* ─── DEVELOPER CONTROLS ─── */
+  .dev-controls {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+    pointer-events: auto;
+  }
+
+  .dev-select-group { display: flex; gap: 8px; }
+
+  select {
+    appearance: none;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    color: white;
+    padding: 8px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    outline: none;
+    cursor: pointer;
+  }
+  select option { background: #111; color: white; }
+
+  /* ─── MODE TOGGLE ─── */
+  .mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .mode-toggle .label {
+    color: rgba(255,255,255,0.35);
+    transition: color 0.3s;
+  }
+  .mode-toggle .label.active {
+    color: rgba(255,255,255,0.95);
+  }
+  .toggle-track {
+    width: 40px; height: 22px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 11px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.3s;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .toggle-track.live {
+    background: rgba(74, 166, 255, 0.5);
+    border-color: rgba(74, 166, 255, 0.3);
+  }
+  .toggle-thumb {
+    width: 18px; height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    position: absolute;
+    top: 1px; left: 2px;
+    transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .toggle-track.live .toggle-thumb { left: 19px; }
+
+  /* ─── CONNECTION STATUS ─── */
+  .connection-status {
+    position: fixed;
+    top: 56px; left: 20px; right: 20px;
+    z-index: 99;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 16px;
+    text-align: center;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: none;
+    transition: opacity 0.3s;
+    color: rgba(255,255,255,0.9);
+    background: rgba(255, 170, 50, 0.2);
+    border: 1px solid rgba(255, 170, 50, 0.15);
+  }
+  .connection-status.error {
+    background: rgba(255, 80, 80, 0.2);
+    border-color: rgba(255, 80, 80, 0.15);
+  }
+  .connection-status.connected {
+    background: rgba(80, 200, 120, 0.2);
+    border-color: rgba(80, 200, 120, 0.15);
+  }
+
+        /* ─── ONBOARDING OVERLAY ─── */
+        #onboarding {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 2000;
+            background: rgba(8, 8, 16, 0.95);
+            backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
+            display: flex; align-items: flex-start; justify-content: center;
+            overflow-y: auto;
+            padding: 40px 20px;
+            opacity: 0; transition: opacity 0.6s ease;
+            pointer-events: none;
+        }
+        #onboarding.visible { opacity: 1; pointer-events: auto; }
+        .ob-card {
+            width: 100%; max-width: 360px;
+            margin: auto;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-top: 1px solid var(--glass-highlight);
+            border-radius: 28px; padding: 36px 28px;
+            backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+            box-shadow: 0 16px 40px rgba(0,0,0,0.3);
+            transform: translateY(20px) scale(0.95); transition: transform 0.6s cubic-bezier(0.16,1,0.3,1);
+        }
+        #onboarding.visible .ob-card { transform: translateY(0) scale(1); }
+        .ob-title {
+            font-family: var(--font-title); font-size: 28px; font-weight: 400;
+            color: var(--text-primary); margin-bottom: 6px; text-align: center;
+        }
+        .ob-sub {
+            font-size: 13px; color: var(--text-secondary); text-align: center;
+            margin-bottom: 28px; line-height: 1.5;
+        }
+        .ob-field { margin-bottom: 16px; }
+        .ob-label {
+            font-size: 11px; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 1px; color: var(--text-secondary); margin-bottom: 8px;
+            display: block;
+        }
+        .ob-input {
+            width: 100%; padding: 16px 20px; border-radius: 16px;
+            background: rgba(0,0,0,0.2); 
+            border: 1px solid rgba(255,255,255,0.05);
+            color: var(--text-primary); font-size: 18px; font-family: var(--font-body);
+            outline: none; transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+            -webkit-appearance: none;
+        }
+        .ob-input:focus { 
+            border-color: rgba(255,255,255,0.15); 
+            background: rgba(0,0,0,0.4); 
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+        }
+        .ob-input::placeholder { color: var(--text-muted); }
+        .ob-bmi {
+            text-align: center; font-size: 13px; color: var(--text-secondary);
+            margin-bottom: 24px; min-height: 20px;
+        }
+        .ob-btn {
+            width: 100%; padding: 16px; border-radius: 100px; border: none;
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-primary); font-size: 14px; font-weight: 600; letter-spacing: 0.5px;
+            cursor: pointer; transition: background 0.2s, transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+            font-family: var(--font-body);
+            backdrop-filter: blur(10px);
+        }
+        .ob-btn:active { background: rgba(255,255,255,0.15); transform: scale(0.97); }
+        .ob-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .ob-btn:disabled:active { transform: none; background: rgba(255, 255, 255, 0.1); }
+
+        /* ─── PROFILE BUTTON ─── */
+        .profile-btn {
+            position: fixed; top: 16px; right: 16px; z-index: 50;
+            width: 36px; height: 36px; border-radius: 50%;
+            background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: background 0.2s, transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+            font-size: 14px; color: var(--text-secondary);
+        }
+        .profile-btn:active { background: rgba(255,255,255,0.12); transform: scale(0.93); }
+
+  /* ─── DETAIL VIEW OVERLAY ─── */
+  #detailView {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1000;
+    background-color: var(--bg-base);
+    transform: translateX(100%);
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), background-color 1.5s ease;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 60px;
+    will-change: transform;
+  }
+
+  #detailView.open {
+    transform: translateX(0);
+  }
+
+  .detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: linear-gradient(to bottom, var(--bg-base) 60%, transparent);
+  }
+
+  .detail-back, .detail-add {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+    display: flex; justify-content: center; align-items: center;
+    color: var(--text-primary);
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .detail-back { font-size: 16px; }
+  .detail-add { font-size: 20px; font-weight: 300; }
+  .detail-back:active, .detail-add:active { background: rgba(255,255,255,0.1); }
+
+  .detail-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: 0.5px;
+  }
+
+  .time-tabs {
+    display: flex;
+    margin: 0 24px 24px 24px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 20px;
+    padding: 4px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .time-tab {
+    flex: 1;
+    text-align: center;
+    padding: 8px 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border-radius: 16px;
+    cursor: pointer;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  .time-tab.active {
+    background: rgba(255,255,255,0.15);
+    color: var(--text-primary);
+  }
+
+  .main-chart-container {
+    padding: 0 24px;
+    margin-bottom: 40px;
+  }
+
+  .main-chart-header { margin-bottom: 16px; }
+
+  .main-chart-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+
+  .main-chart-val {
+    font-family: var(--font-title);
+    font-size: 46px;
+    line-height: 1;
+    color: var(--text-primary);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .main-chart-unit {
+    font-family: var(--font-body);
+    font-size: 16px;
+    color: var(--text-muted);
+  }
+
+  .main-chart-date {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+  }
+
+  .main-chart-area {
+    height: 180px;
+    width: 100%;
+    position: relative;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    background-image: linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size: 16.66% 100%;
+  }
+
+  .main-chart-area svg { width: 100%; height: 100%; overflow: visible; }
+
+  .highlights-section { padding: 0 24px; }
+
+  .highlights-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 20px;
+  }
+
+  .highlights-title {
+    font-family: var(--font-title);
+    font-size: 26px;
+    color: var(--text-primary);
+  }
+
+  .highlights-link {
+    font-size: 13px;
+    font-weight: 500;
+    color: #4da6ff;
+    cursor: pointer;
+  }
+
+  .highlight-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    border-radius: 24px;
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: inset 0 0 40px rgba(255,255,255,0.01);
+  }
+
+  .hc-icon-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--theme-color, var(--text-primary));
+    margin-bottom: 12px;
+  }
+
+  .hc-copy {
+    font-size: 17px;
+    line-height: 1.4;
+    color: var(--text-primary);
+    margin-bottom: 24px;
+  }
+
+  .hc-stats-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .hc-stat { display: flex; flex-direction: column; }
+  
+  .hc-stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hc-stat-label::before {
+    content: '';
+    display: block;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor;
+  }
+
+  .hc-stat-val {
+    font-family: var(--font-title);
+    font-size: 32px;
+    line-height: 1;
+    color: var(--text-primary);
+  }
+  .hc-stat-unit {
+    font-family: var(--font-body);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .hc-chart { height: 100px; width: 100%; position: relative; }
+  .hc-chart svg { width: 100%; height: 100%; overflow: visible; }
+
+</style>
+</head>
+<body>
+  <svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="currentColor" stop-opacity="0.2"/>
+        <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- BACKGROUNDS -->
+  <div class="bg-layer" id="bgLayer"></div>
+  <div class="bg-noise"></div>
+  
+  <!-- FIXED THREE.JS ORB -->
+  <div class="fixed-orb-container" id="orbContainer">
+    <div id="canvas-container" style="width: 220px; height: 220px;"></div>
+  </div>
+
+  <!-- FIXED HOME CONTENT -->
+  <div class="fixed-home" id="homeContent">
+    <div class="home-number" id="homeNumber">--</div>
+    <div class="home-label" id="homeLabel">--</div>
+    <div class="home-copy" id="homeCopy">--</div>
+    <div class="home-subcopy" id="homeSubcopy">--</div>
+    
+    <div class="scroll-cue" id="scrollCue">
+      Scroll
+      <div class="scroll-cue-line"></div>
+    </div>
+  </div>
+
+  <!-- DEVELOPER CONTROLS -->
+  <div class="dev-controls">
+    <div class="dev-select-group" id="demoSelects">
+      <select id="stateSelect" onchange="manualUpdate()">
+        <option value="Calm & Recovered">Calm & Recovered</option>
+        <option value="Mildly Stressed">Mildly Stressed</option>
+        <option value="Fatigued">Fatigued</option>
+        <option value="Under Load">Under Load</option>
+      </select>
+      <select id="timeSelect" onchange="manualUpdate()">
+        <option value="morning">Morning (Readiness)</option>
+        <option value="afternoon">Afternoon (Focus)</option>
+        <option value="evening">Evening (Tension)</option>
+        <option value="night">Night (Steadiness)</option>
+      </select>
+    </div>
+    <div class="mode-toggle">
+      <span class="label active" id="labelDemo">Demo</span>
+      <div class="toggle-track" id="toggleTrack" onclick="toggleMode()">
+        <div class="toggle-thumb"></div>
+      </div>
+      <span class="label" id="labelLive">Live</span>
+    </div>
+  </div>
+  <div class="connection-status" id="connStatus"></div>
+
+  <!-- SCROLLING DETAIL CONTENT -->
+  <div class="scroll-wrapper" id="scrollWrapper">
+    
+    <div class="glass-card" id="contextCard">
+      <div class="card-header">
+        <div class="card-icon">⚡</div>
+        <div class="card-title-small" id="contextCardTitle">Context</div>
+      </div>
+      <div class="card-title-serif" id="contextCardHeadline">Review your day</div>
+      <div class="card-body" id="contextCardBody">
+        Your biometrics show minor signs of something straining your body. Pay attention to how you're feeling today.
+      </div>
+      <button class="card-button">Learn more</button>
+    </div>
+
+    <div class="metrics-stack" id="statsGrid">
+      <!-- Populated by JS -->
+    </div>
+
+    <div class="glass-card" style="position: relative; cursor: pointer;" onclick="openDetailView('sleep')">
+      <div class="card-header">
+        <div class="card-icon">🌙</div>
+        <div class="card-title-small">Sleep & Recovery</div>
+      </div>
+      <div class="card-title-serif" id="sleepTitle">7h 48m</div>
+      <div class="card-body" id="sleepBody" style="margin-bottom: 0;">
+        You hit your target last night. Your body had time to repair and process the load from yesterday.
+      </div>
+      <div class="metric-chevron">&#x276F;</div>
+    </div>
+
+  </div>
+
+  <!-- ONBOARDING OVERLAY -->
+  <div id="onboarding">
+      <div class="ob-card">
+          <div class="ob-title">Welcome to Soma</div>
+          <div class="ob-sub">Tell us about yourself so we can personalise your insights.</div>
+          <div class="ob-field">
+              <div class="ob-label">Age</div>
+              <input class="ob-input" id="obAge" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 24" min="10" max="100" oninput="updateObBmi()">
+          </div>
+          <div class="ob-field">
+              <div class="ob-label">Height (cm)</div>
+              <input class="ob-input" id="obHeight" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 175" min="100" max="250" oninput="updateObBmi()">
+          </div>
+          <div class="ob-field">
+              <div class="ob-label">Weight (kg)</div>
+              <input class="ob-input" id="obWeight" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 70" min="20" max="300" oninput="updateObBmi()">
+          </div>
+          <div class="ob-bmi" id="obBmi"></div>
+          <button class="ob-btn" id="obSubmit" disabled onclick="hideOnboarding()">Continue</button>
+      </div>
+  </div>
+
+  <!-- PROFILE BUTTON -->
+  <div class="profile-btn" id="profileBtn" onclick="showOnboarding()">👤</div>
+
+  <!-- DETAIL VIEW OVERLAY -->
+  <div id="detailView">
+    <div class="detail-header">
+      <div class="detail-back" onclick="closeDetailView()">&#x276E;</div>
+      <div class="detail-title" id="dvTitle">--</div>
+      <div class="detail-add">+</div>
+    </div>
+    
+    <div class="time-tabs">
+      <div class="time-tab" onclick="changeTimeTab(this, 'D')">D</div>
+      <div class="time-tab active" onclick="changeTimeTab(this, 'W')">W</div>
+      <div class="time-tab" onclick="changeTimeTab(this, 'M')">M</div>
+      <div class="time-tab" onclick="changeTimeTab(this, '6M')">6M</div>
+      <div class="time-tab" onclick="changeTimeTab(this, 'Y')">Y</div>
+    </div>
+
+    <div class="main-chart-container">
+      <div class="main-chart-header">
+        <div class="main-chart-label">AVERAGE</div>
+        <div class="main-chart-val" id="dvMainVal">-- <span class="main-chart-unit" id="dvMainUnit">--</span></div>
+        <div class="main-chart-date">21–27 Apr 2026</div>
+      </div>
+      <div class="main-chart-area" id="dvMainChart">
+        <!-- SVG injected here -->
+      </div>
+    </div>
+
+    <div class="highlights-section">
+      <div class="highlights-header">
+        <div class="highlights-title">Highlights</div>
+        <div class="highlights-link">Show All</div>
+      </div>
+      <div id="dvHighlights">
+        <!-- Highlight cards injected here -->
+      </div>
+    </div>
+  </div>
+
+<script>
+// ─── ONBOARDING LOGIC ──────────────────────────────
+function showOnboarding() {
+  document.getElementById('onboarding').classList.add('visible');
+}
+
+function hideOnboarding() {
+  document.getElementById('onboarding').classList.remove('visible');
+}
+
+function updateObBmi() {
+  const h = parseFloat(document.getElementById('obHeight').value);
+  const w = parseFloat(document.getElementById('obWeight').value);
+  const a = parseFloat(document.getElementById('obAge').value);
+  const bmiEl = document.getElementById('obBmi');
+  const btn = document.getElementById('obSubmit');
+  const valid = a > 0 && h > 0 && w > 0;
+  btn.disabled = !valid;
+  if (h > 0 && w > 0) {
+    const bmi = (w / ((h / 100) ** 2)).toFixed(1);
+    bmiEl.textContent = `BMI: ${bmi}`;
+  } else {
+    bmiEl.textContent = '';
+  }
+}
+
+// ─── WEBSOCKET CONFIG ───────────────────────────────
+let MODE = "demo";   // "demo" or "live"
+const WS_URL = "ws://192.168.4.1:80/";
+let liveWs = null;
+
+function toggleMode() {
+  MODE = MODE === "demo" ? "live" : "demo";
+  updateToggleUI();
+  MODE === "live" ? startLive() : stopLive();
+}
+
+function updateToggleUI() {
+  const track = document.getElementById('toggleTrack');
+  const labelDemo = document.getElementById('labelDemo');
+  const labelLive = document.getElementById('labelLive');
+  const demoSelects = document.getElementById('demoSelects');
+
+  if (MODE === 'live') {
+    track.classList.add('live');
+    labelDemo.classList.remove('active');
+    labelLive.classList.add('active');
+    demoSelects.style.opacity = '0.3';
+    demoSelects.style.pointerEvents = 'none';
+  } else {
+    track.classList.remove('live');
+    labelDemo.classList.add('active');
+    labelLive.classList.remove('active');
+    demoSelects.style.opacity = '1';
+    demoSelects.style.pointerEvents = 'auto';
+    hideConnStatus();
+  }
+}
+
+function showConnStatus(msg, type) {
+  const el = document.getElementById('connStatus');
+  el.textContent = msg;
+  el.className = 'connection-status ' + type;
+  el.style.display = 'block';
+}
+
+function hideConnStatus() {
+  document.getElementById('connStatus').style.display = 'none';
+}
+
+function startLive() {
+  if (liveWs) { liveWs.close(); liveWs = null; }
+  showConnStatus('Connecting to ESP32…', '');
+
+  liveWs = new WebSocket(WS_URL);
+
+  liveWs.onopen = () => {
+    showConnStatus('Connected to sensor ✓', 'connected');
+    setTimeout(() => hideConnStatus(), 3000);
+  };
+
+  liveWs.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      applyLiveData(data);
+    } catch (err) {
+      showConnStatus('Parse error: ' + err.message, 'error');
+    }
+  };
+
+  liveWs.onerror = () => {
+    showConnStatus('WebSocket error — check ESP32', 'error');
+  };
+
+  liveWs.onclose = () => {
+    if (MODE === 'live') {
+      showConnStatus('Connection lost. Reconnecting in 3s…', 'error');
+      setTimeout(startLive, 3000);
+    }
+  };
+}
+
+function stopLive() {
+  if (liveWs) { liveWs.close(); liveWs = null; }
+  hideConnStatus();
+  manualUpdate(); // Restore demo state
+}
+
+// Map live sensor JSON → existing stateData format & update UI
+function applyLiveData(data) {
+  const state = data.wellness_state || 'Calm & Recovered';
+
+  // Temporarily override stateData for the detected state
+  stateData[state] = {
+    bpm: data.bpm || 0,
+    spo2: data.spo2 || 0,
+    rmssd: data.rmssd || 0,
+    sdnn: data.sdnn || 0,
+    stress_index: data.stress_index || 0,
+    recovery_score: data.recovery_score || 0,
+    sleepDur: stateData[state]?.sleepDur || '—',
+    sleepCopy: stateData[state]?.sleepCopy || '—'
+  };
+
+  // Set the dropdown to match the live state
+  document.getElementById('stateSelect').value = state;
+  manualUpdate();
+}
+
+// ─── THEMES (Ambient, Subdued Gradients) ────────────
+const themes = {
+  "Calm & Recovered": {
+    bgBase: "#0a100a",
+    bgGrad1: "rgba(144,184,136,0.12)", 
+    bgGrad2: "rgba(184,212,176,0.06)",
+    blobColor: 0x90b888 // Pastel green
+  },
+  "Mildly Stressed": {
+    bgBase: "#100c08",
+    bgGrad1: "rgba(212,160,120,0.12)", 
+    bgGrad2: "rgba(232,196,160,0.06)", 
+    blobColor: 0xd4a078 // Warm orange
+  },
+  "Fatigued": {
+    bgBase: "#0c0a10",
+    bgGrad1: "rgba(168,152,192,0.12)", 
+    bgGrad2: "rgba(200,192,216,0.06)",
+    blobColor: 0xa898c0 // Soft purple
+  },
+  "Under Load": {
+    bgBase: "#100808",
+    bgGrad1: "rgba(200,128,112,0.15)", 
+    bgGrad2: "rgba(228,176,160,0.08)",
+    blobColor: 0xc88070 // Dim red
+  }
+};
+
+const motionProfiles = {
+  "Calm & Recovered": {
+    speed: 0.15,     // Very slow, lazy wobble
+    intensity: 0.15, // Extremely smooth surface
+    exp: 2.0,        // Smooth, wide calm breathing
+    amp: 0.08        // Subtle, relaxing expansion
+  },
+  "Mildly Stressed": {
+    speed: 0.6,      
+    intensity: 0.45, // More jagged surface
+    exp: 6.0,        // Sharper, rushed beat
+    amp: 0.09        // Shallower expansion
+  },
+  "Fatigued": {
+    speed: 0.2,      // Sluggish surface
+    intensity: 0.2,  // Very flat surface
+    exp: 3.0,        
+    amp: 0.05        // Weak, shallow beat
+  },
+  "Under Load": {
+    speed: 0.9,      // Fast, but not chaotic wobble
+    intensity: 0.55, // Distorted, but not overly spiky
+    exp: 8.0,        // Sharp beat, but less aggressive
+    amp: 0.12        // Noticeable pounding, but reigned in
+  }
+};
+
+// ─── DATA MODELS ────────────────────────────────────
+const stateData = {
+  "Calm & Recovered": {
+    bpm: 62, spo2: 98, rmssd: 48, sdnn: 58, stress_index: 1.2, recovery_score: 82,
+    sleepDur: "7h 48m", sleepCopy: "You hit your target last night. Your body had time to repair."
+  },
+  "Mildly Stressed": {
+    bpm: 78, spo2: 97, rmssd: 32, sdnn: 40, stress_index: 3.5, recovery_score: 55,
+    sleepDur: "6h 15m", sleepCopy: "Just under your target. A consistent bedtime would help."
+  },
+  "Fatigued": {
+    bpm: 65, spo2: 97, rmssd: 38, sdnn: 35, stress_index: 1.5, recovery_score: 24,
+    sleepDur: "5h 30m", sleepCopy: "You slept less than your body needs. Recovery will be slower today."
+  },
+  "Under Load": {
+    bpm: 96, spo2: 96, rmssd: 18, sdnn: 22, stress_index: 7.2, recovery_score: 31,
+    sleepDur: "6h 42m", sleepCopy: "Just under your target. Autonomic system is working hard."
+  }
+};
+
+const homeMetricConfig = {
+  morning: {
+    key: "readiness", label: "READINESS",
+    calc: (d) => Math.round(((d.rmssd/100)*40) + (((10-d.stress_index)/10)*40) + (((d.spo2-90)/10)*20)),
+    getCopy: (val) => {
+      if(val>=75) return { h: "You're primed", s: "Good capacity today. Your body recovered well."};
+      if(val>=50) return { h: "You'll be alright", s: "Moderate capacity. Steady effort is fine today."};
+      return { h: "Take it slow", s: "Your body needs more rest than your mind thinks."};
+    }
+  },
+  afternoon: {
+    key: "focus", label: "FOCUS",
+    calc: (d) => Math.round(Math.min((d.rmssd/d.sdnn)*50, 100)),
+    getCopy: (val) => {
+      if(val>=67) return { h: "Locked in", s: "Good conditions for deep, sustained work."};
+      if(val>=34) return { h: "Wandering mind", s: "Moderate coherence. Short breaks will help."};
+      return { h: "Scattered state", s: "Avoid demanding cognitive tasks right now."};
+    }
+  },
+  evening: {
+    key: "tension", label: "TENSION",
+    calc: (d) => Math.round(Math.min((d.stress_index/10)*100, 100)),
+    getCopy: (val) => {
+      if(val>=67) return { h: "Wound up", s: "High tension carried forward. Wind down intentionally."};
+      if(val>=34) return { h: "Lingering load", s: "Some load still present. A walk would help clear it."};
+      return { h: "Letting go", s: "Minimal load. Your body handled today well."};
+    }
+  },
+  night: {
+    key: "steadiness", label: "STEADINESS",
+    calc: (d) => Math.round(Math.min((d.rmssd/100)*100, 100)),
+    getCopy: (val) => {
+      if(val>=67) return { h: "Winding down", s: "Your nervous system is settling. Good conditions for sleep."};
+      if(val>=34) return { h: "Still active", s: "Still some activation. Give it more time to come down."};
+      return { h: "Running hot", s: "Body still running hot. Avoid screens and stimulation."};
+    }
+  }
+};
+
+// ─── SCROLL MECHANICS ───────────────────────────────
+function handleScroll() {
+  const scrollY = window.scrollY;
+  const vh = window.innerHeight;
+  
+  let progress = scrollY / (vh * 0.7); 
+  if (progress > 1) progress = 1;
+  if (progress < 0) progress = 0;
+
+  // 1. Fade out home text entirely
+  const homeContent = document.getElementById('homeContent');
+  homeContent.style.opacity = 1 - (progress * 1.5); 
+
+  // 2. Scale & fade orb container (stays in background)
+  const orbContainer = document.getElementById('orbContainer');
+  orbContainer.style.opacity = 1 - (progress * 0.6); 
+  orbContainer.style.transform = `scale(${1 - (progress * 0.25)}) translateY(${scrollY * 0.2}px)`;
+}
+
+// ─── UI UPDATE ──────────────────────────────────────
+function manualUpdate() {
+  const stateSel = document.getElementById('stateSelect').value;
+  const timeSel = document.getElementById('timeSelect').value;
+  
+  const rawData = stateData[stateSel];
+  const tConfig = homeMetricConfig[timeSel];
+  
+  // Theme & Motion updates
+  const theme = themes[stateSel];
+  const root = document.documentElement.style;
+  root.setProperty('--bg-base', theme.bgBase);
+  root.setProperty('--bg-gradient-1', theme.bgGrad1);
+  root.setProperty('--bg-gradient-2', theme.bgGrad2);
+
+  window.targetProfile = motionProfiles[stateSel];
+
+  // Update WebGL Blob Color
+  if (window.blobUniforms && window.blobUniforms.u_color) {
+    window.blobUniforms.u_color.value.setHex(theme.blobColor);
+  }
+
+  // Home Screen
+  const mainVal = tConfig.calc(rawData);
+  const copyObj = tConfig.getCopy(mainVal);
+
+  document.getElementById('homeNumber').textContent = mainVal;
+  document.getElementById('homeLabel').textContent = tConfig.label;
+  document.getElementById('homeCopy').textContent = copyObj.h;
+  document.getElementById('homeSubcopy').textContent = copyObj.s;
+
+  // Detail Cards
+  document.getElementById('contextCardTitle').textContent = "Symptom Radar";
+  document.getElementById('contextCardHeadline').textContent = stateSel === "Calm & Recovered" ? "Looking good" : "Minor signs";
+  document.getElementById('contextCardBody').textContent = copyObj.s + " " + (rawData.insight || "Pay attention to your body's signals today.");
+
+  const svgs = {
+    hr: `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255,255,255,0.2));"><path d="M0 20 L20 20 L24 10 L28 30 L32 5 L36 35 L40 20 L100 20" /></svg>`,
+    energy: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40 L0 30 C 20 30, 30 10, 50 20 C 70 30, 80 15, 100 10 L100 40 Z" fill="url(#areaGrad)" /><path d="M0 30 C 20 30, 30 10, 50 20 C 70 30, 80 15, 100 10" fill="none" stroke="currentColor" stroke-width="1.5" filter="drop-shadow(0 0 2px rgba(255,255,255,0.4))"/><circle cx="100" cy="10" r="2.5" fill="currentColor" filter="drop-shadow(0 0 4px rgba(255,255,255,0.8))"/></svg>`,
+    steadiness: `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0.8;"><line x1="10" y1="12" x2="10" y2="28" /><line x1="22" y1="8" x2="22" y2="32" /><line x1="34" y1="16" x2="34" y2="24" /><line x1="46" y1="12" x2="46" y2="28" /><line x1="58" y1="4" x2="58" y2="36" /><line x1="70" y1="10" x2="70" y2="30" /><line x1="82" y1="18" x2="82" y2="22" /><line x1="94" y1="14" x2="94" y2="26" /></svg>`,
+    stress: `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="stroke: currentColor; stroke-width: 1.5; fill: none; stroke-dasharray: 4 6; stroke-linecap: round;"><path d="M0 20 Q 25 5, 50 20 T 100 20" /></svg>`
+  };
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="metric-card" onclick="openDetailView('hr')">
+      <div class="metric-info">
+        <div class="metric-label">Heart Rate</div>
+        <div class="metric-val">${rawData.bpm} <span class="metric-unit">bpm</span></div>
+      </div>
+      <div class="metric-chart">${svgs.hr}</div>
+      <div class="metric-chevron">&#x276F;</div>
+    </div>
+    <div class="metric-card" onclick="openDetailView('energy')">
+      <div class="metric-info">
+        <div class="metric-label">Energy</div>
+        <div class="metric-val">${rawData.recovery_score} <span class="metric-unit">%</span></div>
+      </div>
+      <div class="metric-chart">${svgs.energy}</div>
+      <div class="metric-chevron">&#x276F;</div>
+    </div>
+    <div class="metric-card" onclick="openDetailView('steadiness')">
+      <div class="metric-info">
+        <div class="metric-label">Steadiness</div>
+        <div class="metric-val">${rawData.rmssd} <span class="metric-unit">ms</span></div>
+      </div>
+      <div class="metric-chart">${svgs.steadiness}</div>
+      <div class="metric-chevron">&#x276F;</div>
+    </div>
+    <div class="metric-card" onclick="openDetailView('stress')">
+      <div class="metric-info">
+        <div class="metric-label">Stress Idx</div>
+        <div class="metric-val">${rawData.stress_index}</div>
+      </div>
+      <div class="metric-chart">${svgs.stress}</div>
+      <div class="metric-chevron">&#x276F;</div>
+    </div>
+  `;
+
+  document.getElementById('sleepTitle').textContent = rawData.sleepDur;
+  document.getElementById('sleepBody').textContent = rawData.sleepCopy;
+  
+  // Update target BPM for blob breathing
+  window.targetBpm = rawData.bpm;
+}
+
+// ─── DETAIL VIEW LOGIC ──────────────────────────────
+const detailMockData = {
+  hr: {
+    title: "Heart Rate", val: "62", unit: "bpm", themeColor: "#ff4d4d", icon: "❤️",
+    mainChart: `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="5" y="40" width="8" height="60" fill="var(--theme-color)" rx="2"/><rect x="21" y="20" width="8" height="80" fill="var(--theme-color)" rx="2"/><rect x="37" y="50" width="8" height="50" fill="var(--theme-color)" rx="2"/><rect x="53" y="10" width="8" height="90" fill="var(--theme-color)" rx="2"/><rect x="69" y="60" width="8" height="40" fill="var(--theme-color)" rx="2"/><rect x="85" y="30" width="8" height="70" fill="var(--theme-color)" rx="2"/></svg>`,
+    highlights: [
+      {
+        copy: "Your resting heart rate is slightly elevated today compared to your weekly average.",
+        label1: "Today", val1: "68", color1: "var(--theme-color)",
+        label2: "Average", val2: "61", color2: "var(--text-secondary)",
+        chart: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 30 Q 25 30 50 15 T 100 20" fill="none" stroke="var(--text-secondary)" stroke-width="2" opacity="0.5"/><path d="M0 25 Q 25 35 50 10 T 100 5" fill="none" stroke="var(--theme-color)" stroke-width="2"/><circle cx="100" cy="5" r="3" fill="var(--theme-color)"/></svg>`
+      }
+    ]
+  },
+  energy: {
+    title: "Energy & Recovery", val: "82", unit: "%", themeColor: "#4dff88", icon: "⚡",
+    mainChart: `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 100 L0 50 C 20 50, 30 10, 50 30 C 70 50, 80 20, 100 10 L100 100 Z" fill="var(--theme-color)" opacity="0.4"/><path d="M0 50 C 20 50, 30 10, 50 30 C 70 50, 80 20, 100 10" fill="none" stroke="var(--theme-color)" stroke-width="3"/></svg>`,
+    highlights: [
+      {
+        copy: "You've been recovering much better this month compared to last month.",
+        label1: "April", val1: "82%", color1: "var(--theme-color)",
+        label2: "March", val2: "71%", color2: "var(--text-secondary)",
+        chart: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><rect x="0" y="10" width="100" height="8" fill="var(--theme-color)" rx="4"/><rect x="0" y="26" width="70" height="8" fill="var(--text-secondary)" rx="4" opacity="0.3"/></svg>`
+      },
+      {
+        copy: "You averaged an 85% recovery score over the last 7 days.",
+        label1: "Current", val1: "85%", color1: "var(--theme-color)",
+        label2: "Baseline", val2: "75%", color2: "var(--text-secondary)",
+        chart: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><line x1="0" y1="20" x2="100" y2="20" stroke="var(--theme-color)" stroke-width="1.5"/><rect x="10" y="5" width="6" height="35" fill="rgba(255,255,255,0.2)" rx="2"/><rect x="25" y="15" width="6" height="25" fill="rgba(255,255,255,0.2)" rx="2"/><rect x="40" y="10" width="6" height="30" fill="rgba(255,255,255,0.2)" rx="2"/><rect x="55" y="25" width="6" height="15" fill="rgba(255,255,255,0.2)" rx="2"/><rect x="70" y="5" width="6" height="35" fill="rgba(255,255,255,0.2)" rx="2"/><rect x="85" y="20" width="6" height="20" fill="rgba(255,255,255,0.2)" rx="2"/></svg>`
+      }
+    ]
+  },
+  steadiness: {
+    title: "Steadiness (RMSSD)", val: "48", unit: "ms", themeColor: "#4da6ff", icon: "🌊",
+    mainChart: `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="5" y="40" width="8" height="60" fill="var(--theme-color)" rx="2"/><rect x="21" y="20" width="8" height="80" fill="var(--theme-color)" rx="2"/><rect x="37" y="50" width="8" height="50" fill="var(--theme-color)" rx="2"/><rect x="53" y="10" width="8" height="90" fill="var(--theme-color)" rx="2"/><rect x="69" y="60" width="8" height="40" fill="var(--theme-color)" rx="2"/><rect x="85" y="30" width="8" height="70" fill="var(--theme-color)" rx="2"/></svg>`,
+    highlights: [
+      {
+        copy: "Your nervous system resilience is trending upwards.",
+        label1: "Current", val1: "48", color1: "var(--theme-color)",
+        label2: "Previous", val2: "35", color2: "var(--text-secondary)",
+        chart: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 35 L 50 30 L 100 5" fill="none" stroke="var(--theme-color)" stroke-width="2"/><circle cx="100" cy="5" r="3" fill="var(--theme-color)"/></svg>`
+      }
+    ]
+  },
+  stress: {
+    title: "Stress Index", val: "1.2", unit: "", themeColor: "#ffb84d", icon: "〰️",
+    mainChart: `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 80 Q 25 60 50 80 T 100 80" fill="none" stroke="var(--theme-color)" stroke-width="3" stroke-dasharray="4 6"/></svg>`,
+    highlights: [
+      {
+        copy: "You are exhibiting minimal physical stress today.",
+        label1: "Today", val1: "1.2", color1: "var(--theme-color)",
+        label2: "Average", val2: "3.4", color2: "var(--text-secondary)",
+        chart: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><rect x="0" y="10" width="30" height="8" fill="var(--theme-color)" rx="4"/><rect x="0" y="26" width="60" height="8" fill="var(--text-secondary)" rx="4" opacity="0.3"/></svg>`
+      }
+    ]
+  },
+  sleep: {
+    title: "Sleep & Recovery", val: "7", unit: "h 48m", themeColor: "#b366ff", icon: "🌙",
+    mainChart: `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 100 L0 50 C 20 50, 30 10, 50 30 C 70 50, 80 20, 100 10 L100 100 Z" fill="var(--theme-color)" opacity="0.4"/><path d="M0 50 C 20 50, 30 10, 50 30 C 70 50, 80 20, 100 10" fill="none" stroke="var(--theme-color)" stroke-width="3"/></svg>`,
+    highlights: [
+      {
+        copy: "Your sleep efficiency is consistently higher on weekends.",
+        label1: "Weekend", val1: "92%", color1: "var(--theme-color)",
+        label2: "Weekday", val2: "81%", color2: "var(--text-secondary)",
+        chart: `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><rect x="0" y="10" width="100" height="8" fill="var(--theme-color)" rx="4"/><rect x="0" y="26" width="80" height="8" fill="var(--text-secondary)" rx="4" opacity="0.3"/></svg>`
+      }
+    ]
+  }
+};
+
+let currentDetailMetric = null;
+
+function changeTimeTab(element, range) {
+  // Update active tab styling
+  document.querySelectorAll('.time-tab').forEach(t => t.classList.remove('active'));
+  element.classList.add('active');
+
+  // Load new chart if available
+  if (currentDetailMetric && detailMockData[currentDetailMetric]) {
+     const data = detailMockData[currentDetailMetric];
+     let chartContent = data.mainChart; 
+     
+     // Generate a visually distinct mock chart for demo purposes
+     if (range === 'D') chartContent = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="10" y="20" width="80" height="60" fill="var(--theme-color)" rx="4" opacity="0.8"/></svg>`;
+     if (range === 'W') chartContent = data.mainChart;
+     if (range === 'M') chartContent = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 100 L0 50 C 20 50, 30 10, 50 30 C 70 50, 80 20, 100 10 L100 100 Z" fill="var(--theme-color)" opacity="0.4"/><path d="M0 50 C 20 50, 30 10, 50 30 C 70 50, 80 20, 100 10" fill="none" stroke="var(--theme-color)" stroke-width="3"/></svg>`;
+     if (range === '6M') chartContent = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 80 Q 25 60 50 80 T 100 80" fill="none" stroke="var(--theme-color)" stroke-width="3" stroke-dasharray="4 6"/></svg>`;
+     if (range === 'Y') chartContent = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="5" y="30" width="15" height="70" fill="var(--theme-color)" rx="2"/><rect x="25" y="40" width="15" height="60" fill="var(--theme-color)" rx="2"/><rect x="45" y="20" width="15" height="80" fill="var(--theme-color)" rx="2"/><rect x="65" y="50" width="15" height="50" fill="var(--theme-color)" rx="2"/><rect x="85" y="10" width="15" height="90" fill="var(--theme-color)" rx="2"/></svg>`;
+     
+     document.getElementById('dvMainChart').innerHTML = chartContent;
+  }
+}
+
+function openDetailView(key) {
+  const data = detailMockData[key];
+  if(!data) return;
+
+  currentDetailMetric = key;
+  const dv = document.getElementById('detailView');
+  
+  // Reset tabs to W
+  document.querySelectorAll('.time-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.time-tab')[1].classList.add('active'); // "W" is 2nd
+
+  // Set basic data
+  document.getElementById('dvTitle').textContent = data.title;
+  document.getElementById('dvMainVal').innerHTML = `${data.val} <span class="main-chart-unit">${data.unit}</span>`;
+  document.getElementById('dvMainChart').innerHTML = data.mainChart;
+  
+  // Set theme variable for charts
+  dv.style.setProperty('--theme-color', data.themeColor);
+
+  // Generate highlights
+  let highlightsHtml = '';
+  data.highlights.forEach(hl => {
+    highlightsHtml += `
+      <div class="highlight-card">
+        <div class="hc-icon-title">${data.icon} ${data.title}</div>
+        <div class="hc-copy">${hl.copy}</div>
+        <div class="hc-stats-row">
+          <div class="hc-stat">
+            <div class="hc-stat-label" style="color: ${hl.color1}">${hl.label1}</div>
+            <div class="hc-stat-val" style="color: ${hl.color1}">${hl.val1} <span class="hc-stat-unit">${data.unit}</span></div>
+          </div>
+          <div class="hc-stat">
+            <div class="hc-stat-label" style="color: ${hl.color2}">${hl.label2}</div>
+            <div class="hc-stat-val" style="color: ${hl.color2}">${hl.val2} <span class="hc-stat-unit">${data.unit}</span></div>
+          </div>
+        </div>
+        <div class="hc-chart">
+          ${hl.chart}
+        </div>
+      </div>
+    `;
+  });
+  
+  document.getElementById('dvHighlights').innerHTML = highlightsHtml;
+
+  // Slide in
+  dv.classList.add('open');
+  document.body.style.overflow = 'hidden'; // Prevent background scrolling
+}
+
+function closeDetailView() {
+  document.getElementById('detailView').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ─── THREE.JS BLOB LOGIC ────────────────────────────
+window.targetBpm = 60;
+window.currentBpm = 60;
+
+window.targetProfile = { speed: 0.3, intensity: 0.25, exp: 2.0, amp: 0.12 };
+window.currentProfile = { speed: 0.3, intensity: 0.25, exp: 2.0, amp: 0.12 };
+window.accumulatedTime = 0;
+window.beatPhase = 0;
+
+window.blobUniforms = {
+  u_time: { value: 0 },
+  u_intensity: { value: 0.3 }, 
+  u_color: { value: null } 
+};
+
+const vertexShader = `
+uniform float u_intensity;
+uniform float u_time;
+varying vec2 vUv;
+varying float vDisplacement;
+varying vec3 vViewPosition;
+
+// Classic Perlin 3D Noise functions
+vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x,289.0);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+vec3 fade(vec3 t){return t*t*t*(t*(t*6.0-15.0)+10.0);}
+float cnoise(vec3 P){
+  vec3 Pi0=floor(P); vec3 Pi1=Pi0+vec3(1.0); Pi0=mod(Pi0,289.0); Pi1=mod(Pi1,289.0);
+  vec3 Pf0=fract(P); vec3 Pf1=Pf0-vec3(1.0); vec4 ix=vec4(Pi0.x,Pi1.x,Pi0.x,Pi1.x);
+  vec4 iy=vec4(Pi0.yy,Pi1.yy); vec4 iz0=Pi0.zzzz; vec4 iz1=Pi1.zzzz;
+  vec4 ixy=permute(permute(ix)+iy); vec4 ixy0=permute(ixy+iz0); vec4 ixy1=permute(ixy+iz1);
+  vec4 gx0=ixy0/7.0; vec4 gy0=fract(floor(gx0)/7.0)-0.5; gx0=fract(gx0);
+  vec4 gz0=vec4(0.5)-abs(gx0)-abs(gy0); vec4 sz0=step(gz0,vec4(0.0));
+  gx0-=sz0*(step(0.0,gx0)-0.5); gy0-=sz0*(step(0.0,gy0)-0.5);
+  vec4 gx1=ixy1/7.0; vec4 gy1=fract(floor(gx1)/7.0)-0.5; gx1=fract(gx1);
+  vec4 gz1=vec4(0.5)-abs(gx1)-abs(gy1); vec4 sz1=step(gz1,vec4(0.0));
+  gx1-=sz1*(step(0.0,gx1)-0.5); gy1-=sz1*(step(0.0,gy1)-0.5);
+  vec3 g000=vec3(gx0.x,gy0.x,gz0.x); vec3 g100=vec3(gx0.y,gy0.y,gz0.y);
+  vec3 g010=vec3(gx0.z,gy0.z,gz0.z); vec3 g110=vec3(gx0.w,gy0.w,gz0.w);
+  vec3 g001=vec3(gx1.x,gy1.x,gz1.x); vec3 g101=vec3(gx1.y,gy1.y,gz1.y);
+  vec3 g011=vec3(gx1.z,gy1.z,gz1.z); vec3 g111=vec3(gx1.w,gy1.w,gz1.w);
+  vec4 norm0=taylorInvSqrt(vec4(dot(g000,g000),dot(g010,g010),dot(g100,g100),dot(g110,g110)));
+  g000*=norm0.x; g010*=norm0.y; g100*=norm0.z; g110*=norm0.w;
+  vec4 norm1=taylorInvSqrt(vec4(dot(g001,g001),dot(g011,g011),dot(g101,g101),dot(g111,g111)));
+  g001*=norm1.x; g011*=norm1.y; g101*=norm1.z; g111*=norm1.w;
+  float n000=dot(g000,Pf0); float n100=dot(g100,vec3(Pf1.x,Pf0.yz));
+  float n010=dot(g010,vec3(Pf0.x,Pf1.y,Pf0.z)); float n110=dot(g110,vec3(Pf1.xy,Pf0.z));
+  float n001=dot(g001,vec3(Pf0.xy,Pf1.z)); float n101=dot(g101,vec3(Pf1.x,Pf0.y,Pf1.z));
+  float n011=dot(g011,vec3(Pf0.x,Pf1.yz)); float n111=dot(g111,Pf1);
+  vec3 fade_xyz=fade(Pf0); vec4 n_z=mix(vec4(n000,n100,n010,n110),vec4(n001,n101,n011,n111),fade_xyz.z);
+  vec2 n_yz=mix(n_z.xy,n_z.zw,fade_xyz.y); float n_xyz=mix(n_yz.x,n_yz.y,fade_xyz.x); 
+  return 2.2*n_xyz;
+}
+
+void main() {
+  vUv = uv;
+  vDisplacement = cnoise(position + vec3(2.0 * u_time));
+  vec3 newPosition = position + normal * (u_intensity * vDisplacement);
+  
+  vec4 mvPosition = modelViewMatrix * vec4(newPosition, 1.0);
+  vViewPosition = -mvPosition.xyz;
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+const fragmentShader = `
+uniform float u_intensity;
+uniform float u_time;
+uniform vec3 u_color;
+varying vec2 vUv;
+varying float vDisplacement;
+varying vec3 vViewPosition;
+
+void main() {
+  // Calculate true normal from displaced geometry
+  vec3 dx = dFdx(vViewPosition);
+  vec3 dy = dFdy(vViewPosition);
+  vec3 normal = normalize(cross(dx, dy));
+
+  // Lighting setup
+  vec3 viewDir = normalize(vViewPosition);
+  vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0)); // Light from top-right
+  
+  // Diffuse shading
+  float diffuse = max(dot(normal, lightDir), 0.0);
+  
+  // Specular highlight (shininess)
+  vec3 reflectDir = reflect(-lightDir, normal);
+  float spec = pow(max(dot(viewDir, reflectDir), 0.0), 64.0);
+  
+  // Fresnel edge glow
+  float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 2.5);
+  
+  // Combine for thick liquid look
+  vec3 baseColor = u_color * (0.3 + 0.7 * diffuse); 
+  vec3 rimColor = mix(u_color, vec3(1.0), 0.6); // Lighter tint of base color
+  
+  vec3 finalColor = baseColor + (rimColor * fresnel * 0.7) + (vec3(1.0) * spec * 0.9);
+  
+  gl_FragColor = vec4(finalColor, 1.0);
+}
+`;
+
+function initThreeBlob() {
+  if (typeof THREE === 'undefined') {
+    console.error("Three.js failed to load.");
+    return;
+  }
+  
+  window.blobUniforms.u_color.value = new THREE.Color(0x90b888); // Default
+
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  
+  // Camera matches R3F snippet
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.z = 8;
+
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setSize(220, 220); // Match original blob container size
+  renderer.setPixelRatio(window.devicePixelRatio);
+  container.appendChild(renderer.domElement);
+
+  const geometry = new THREE.IcosahedronGeometry(2, 60); // Increased detail for smoother lighting
+  const material = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms: window.blobUniforms,
+    extensions: { derivatives: true }
+  });
+
+  const mesh = new THREE.Mesh(geometry, material);
+  // Base scale reduced by 20%
+  mesh.scale.set(1.2, 1.2, 1.2);
+  scene.add(mesh);
+
+  const clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const delta = clock.getDelta();
+    
+    // Interpolate motion profile properties
+    window.currentProfile.speed += (window.targetProfile.speed - window.currentProfile.speed) * 0.05;
+    window.currentProfile.intensity += (window.targetProfile.intensity - window.currentProfile.intensity) * 0.05;
+    window.currentProfile.exp += (window.targetProfile.exp - window.currentProfile.exp) * 0.05;
+    window.currentProfile.amp += (window.targetProfile.amp - window.currentProfile.amp) * 0.05;
+
+    // Accumulate time for continuous shader wobble
+    window.accumulatedTime += delta * window.currentProfile.speed;
+    window.blobUniforms.u_time.value = window.accumulatedTime;
+    window.blobUniforms.u_intensity.value = window.currentProfile.intensity;
+    
+    // BPM Heartbeat Logic
+    window.currentBpm += (window.targetBpm - window.currentBpm) * 0.05;
+    
+    // True heartbeat duration (e.g. 60bpm = 1.0s, 120bpm = 0.5s)
+    const cycleDur = 60.0 / window.currentBpm;
+    
+    // Accumulate phase to guarantee smooth beats even when BPM changes
+    window.beatPhase += delta / cycleDur;
+    if (window.beatPhase > 1.0) window.beatPhase -= 1.0;
+    
+    // Heartbeat impulse math. sin(phase * PI) gives a 0->1->0 curve.
+    // The exponent shapes it into a sharp spike or a soft hill.
+    const beat = Math.pow(Math.sin(window.beatPhase * Math.PI), window.currentProfile.exp);
+    
+    // Scale jumps based on the beat amplitude
+    const scale = 1.16 + (window.currentProfile.amp * beat); 
+    mesh.scale.set(scale, scale, scale);
+
+    renderer.render(scene, camera);
+  }
+  
+  animate();
+}
+
+// ─── INIT ───────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  const h = new Date().getHours();
+  let defaultTime = "morning";
+  if(h >= 11 && h < 16) defaultTime = "afternoon";
+  if(h >= 16 && h < 20) defaultTime = "evening";
+  if(h >= 20 || h < 5) defaultTime = "night";
+  document.getElementById('timeSelect').value = defaultTime;
+
+  initThreeBlob(); // Boot up WebGL before manualUpdate runs so uniforms exist
+  manualUpdate();
+  
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  
+  // Show onboarding on every refresh
+  showOnboarding();
+});
+</script>
+</body>
+</html>
